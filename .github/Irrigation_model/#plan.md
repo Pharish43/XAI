@@ -10,8 +10,10 @@ Client (farmer/app) can interact with explanation
 
 FULL INFRASTRUCTURE PLAN
 
-1 . INTELLIGENCE LAYER (Models) 
-    file name is "irrigation_model"
+1 . INTELLIGENCE LAYER (Models)
+    
+    C:\Users\djharish\XAI\XAI\.github\Irrigation_model\production_model.py
+   " Mechine learning model is alreaty exists "
 
 2 . INTERPRETABILITY LAYER
      Tools:
@@ -60,18 +62,20 @@ POST /predict-with-explain   ✅ BEST
 UI FEATURES
 Show 3 things:
 1. Prediction
-🌱 Crop: Rice
-📊 Confidence: 92%
+🌱 irrigation neeted or not
+📊 Confidence: 99%
 2. WHY (Feature Contribution)
 + Nitrogen → Strong positive impact
 + Rainfall → Medium positive impact
 - pH → Negative impact
++ soil moisture
++ humidity
 3. INTERACTIVE EXPLANATION (🔥 ADVANCED)
 
 👉 User can:
 
-Change pH → see result change
-Reduce rainfall → see prediction change
+Water neeted → see result change
+no neeted water → see prediction change
 
 5 . FINAL ARCHITECTURE 
 
