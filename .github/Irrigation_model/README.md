@@ -22,21 +22,20 @@ Farmer/App (Actionable Insights)
 
 ### 1. **Intelligence Layer** - `production_model.py`
 - Pre-trained Gradient Boosting Classifier (99.75% accuracy)
-- 26 input features for comprehensive irrigation prediction
-- Handles sensor data and categorical encodings
+- 6 simplified input features for irrigation water prediction
+- Handles sensor data and environmental conditions
 
 ### 2. **Interpretability Layer** - `interpretability/`
 - **SHAP Explainer** (`shap_explainer.py`): Feature-level explanations using Shapley values
 - **LIME Explainer** (`lime_explainer.py`): Local model-agnostic explanations (optional)
 - Provides "why" behind every prediction
 
-### 3. **API Layer** - `api/app.py`
-- Flask REST API with multiple endpoints
-- `/predict` - Prediction only
-- `/explain` - Explanation only
-- `/predict-with-explain` - **RECOMMENDED** (Combined)
-- `/model-info` - Model metadata
+### 3. **API Layer** - `api/index.php` (PHP)
+- PHP REST API with multiple endpoints
+- Calls Python helper (`prediction_helper.py`) for ML inference
 - `/health` - Health check
+- `/model-info` - Model metadata
+- `/predict-with-explain` - **RECOMMENDED** (Combined)
 
 ### 4. **Client Application** - `app_streamlit.py`
 - Interactive Streamlit UI
@@ -58,39 +57,41 @@ Make sure these files are in the project directory:
 - `irrigation_scaler.pkl` (feature scaler)
 - `irrigation_label_encoders.pkl` (categorical encoders)
 
-### Step 3: Start Flask API
+### Step 3: Start PHP API Server
+
+**Option A: Built-in PHP Server (Development)**
 ```bash
-python api/app.py
+cd c:\Users\djharish\XAI\XAI\.github\Irrigation_model
+php -S localhost:8000 -t .
 ```
-Expected output:
-```
-==================================================
-🌱 Irrigation XAI System - Flask API
-==================================================
-✅ Models initialized successfully
-📡 Starting API server...
-   Health: http://localhost:5000/health
-   Info:   http://localhost:5000/model-info
-   POST /predict-with-explain
-==================================================
-```
+
+**Option B: Apache/Nginx (Production)**
+See [API_PHP_CONFIG.md](API_PHP_CONFIG.md) for setup instructions.
 
 ### Step 4: Start Streamlit Client (in another terminal)
 ```bash
 streamlit run app_streamlit.py
 ```
+
 Opens UI at `http://localhost:8501`
+
+**API will be available at:**
+- Health: `http://localhost:8000/api/health`
+- Model Info: `http://localhost:8000/api/model-info`
+- Predictions: `POST http://localhost:8000/api/predict-with-explain`
 
 ## 📊 API Usage
 
 ### Example: Predict + Explain (Recommended)
 ```bash
-curl -X POST http://localhost:5000/predict-with-explain \
+curl -X POST http://localhost:8000/api/predict-with-explain \
   -H "Content-Type: application/json" \
   -d '{
-    "features": [25, 65, 70, 100, 150, 120, 80, 7.0, 1.5, 8, 150, 2, 15, 100, 3, 200, 8, 9, 2, 5, 2, 3, 2, 3, 75, 3]
+    "features": [7.0, 70, 25, 65, 100, 8]
   }'
 ```
+
+**Feature Order:** [Soil_pH, Soil_Moisture, Temperature, Humidity, Rainfall_mm, Sunlight_Hours]
 
 ### Response:
 ```json
@@ -121,19 +122,16 @@ curl -X POST http://localhost:5000/predict-with-explain \
 }
 ```
 
-## 🔍 Feature Definitions (26 Features)
+## 🔍 Feature Definitions (6 Features)
 
 | # | Feature | Range | Description |
 |---|---------|-------|-------------|
-| 1 | Temperature | 10-40°C | Ambient temperature |
-| 2 | Humidity | 20-100% | Relative humidity |
-| 3 | Soil_Moisture | 10-100% | Soil water saturation |
-| 4 | Rainfall | 0-500mm | Recent rainfall |
-| 5 | Nitrogen | 0-300mg/kg | Soil nitrogen |
-| 6 | Potassium | 0-250mg/kg | Soil potassium |
-| 7 | Phosphorus | 0-200mg/kg | Soil phosphorus |
-| 8 | pH | 4.5-8.5 | Soil pH level |
-| 9-26 | Various | See ranges | Additional soil, climate, crop data |
+| 1 | Soil_pH | 4.5-8.5 | Soil acidity/alkalinity |
+| 2 | Soil_Moisture | 10-100% | Soil water saturation |
+| 3 | Temperature | 10-40°C | Ambient temperature |
+| 4 | Humidity | 20-100% | Relative humidity |
+| 5 | Rainfall_mm | 0-500mm | Recent rainfall |
+| 6 | Sunlight_Hours | 0-24h | Daily sunlight hours |
 
 ## 📈 Understanding SHAP Explanations
 
@@ -183,16 +181,21 @@ Tests:
 ```
 Irrigation_model/
 ├── production_model.py           # Trained ML model loader
+├── prediction_helper.py          # Python helper for PHP API
 ├── requirements.txt              # Python dependencies
 ├── api/
-│   └── app.py                   # Flask API server
+│   ├── index.php                # PHP API server
+│   └── .htaccess                # Apache routing
 ├── interpretability/
 │   ├── __init__.py
 │   ├── shap_explainer.py        # SHAP explanation service
 │   └── lime_explainer.py        # LIME explanation service (optional)
 ├── app_streamlit.py             # Interactive UI
 ├── test_integration.py           # Integration tests
-└── README.md                     # This file
+├── README.md                     # Full documentation
+├── QUICKSTART.md                # Quick start guide
+├── API_PHP_CONFIG.md            # PHP API configuration
+└── CLAUDE.md                    # Claude Code configuration
 ```
 
 ## 🔐 Model Files Required

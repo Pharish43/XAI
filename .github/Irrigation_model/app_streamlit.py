@@ -53,56 +53,35 @@ st.divider()
 # API Configuration
 API_BASE_URL = st.sidebar.text_input(
     "API Base URL",
-    value="http://localhost:5000",
-    help="Flask API endpoint URL"
+    value="http://localhost:8000",
+    help="PHP API endpoint URL"
 )
 
-# Feature names (must match API)
+# Feature names (must match API) - 6 features only
 FEATURE_NAMES = [
-    'Temperature', 'Humidity', 'Soil_Moisture', 'Rainfall',
-    'Nitrogen', 'Potassium', 'Phosphorus', 'pH',
-    'Electrical_Conductivity', 'Zinc', 'Iron', 'Copper',
-    'Manganese', 'Magnesium', 'Boron', 'Sulfur',
-    'Water_Quality', 'Drainage', 'Fertilizer_Type', 'Crop_Type',
-    'Season', 'Soil_Type', 'Climate_Pattern', 'Crop_Growth_Stage',
-    'Previous_Yield', 'Pest_Disease_Pressure'
+    'Soil_pH',
+    'Soil_Moisture',
+    'Temperature',
+    'Humidity',
+    'Rainfall_mm',
+    'Sunlight_Hours'
 ]
 
 # Feature ranges for input validation
 FEATURE_RANGES = {
+    'Soil_pH': (4.5, 8.5),
+    'Soil_Moisture': (10, 100),
     'Temperature': (10, 40),
     'Humidity': (20, 100),
-    'Soil_Moisture': (10, 100),
-    'Rainfall': (0, 500),
-    'Nitrogen': (0, 300),
-    'Potassium': (0, 250),
-    'Phosphorus': (0, 200),
-    'pH': (4.5, 8.5),
-    'Electrical_Conductivity': (0, 3),
-    'Zinc': (0, 15),
-    'Iron': (0, 300),
-    'Copper': (0, 5),
-    'Manganese': (0, 30),
-    'Magnesium': (0, 200),
-    'Boron': (0, 5),
-    'Sulfur': (0, 300),
-    'Water_Quality': (1, 10),
-    'Drainage': (1, 10),
-    'Fertilizer_Type': (0, 5),
-    'Crop_Type': (0, 10),
-    'Season': (0, 3),
-    'Soil_Type': (0, 5),
-    'Climate_Pattern': (0, 4),
-    'Crop_Growth_Stage': (0, 5),
-    'Previous_Yield': (0, 100),
-    'Pest_Disease_Pressure': (0, 10)
+    'Rainfall_mm': (0, 500),
+    'Sunlight_Hours': (0, 24)
 }
 
 
 def check_api_health():
     """Check if API is running"""
     try:
-        response = requests.get(f"{API_BASE_URL}/health", timeout=2)
+        response = requests.get(f"{API_BASE_URL}/api/health", timeout=2)
         return response.status_code == 200
     except:
         return False
@@ -112,16 +91,16 @@ def get_prediction_with_explanation(features: List[float]) -> Dict[str, Any]:
     """Call API for prediction and explanation"""
     try:
         response = requests.post(
-            f"{API_BASE_URL}/predict-with-explain",
+            f"{API_BASE_URL}/api/predict-with-explain",
             json={"features": features},
-            timeout=10
+            timeout=30
         )
         return response.json()
     except requests.exceptions.ConnectionError:
-        st.error("❌ Cannot connect to API. Make sure Flask server is running.")
+        st.error("Cannot connect to API. Make sure API server is running.")
         return None
     except Exception as e:
-        st.error(f"❌ Error: {str(e)}")
+        st.error(f"Error: {str(e)}")
         return None
 
 
@@ -131,120 +110,138 @@ def display_prediction(result: Dict[str, Any]):
         st.error(f"Prediction failed: {result.get('error', 'Unknown error')}")
         return
 
-    # Prediction section
-    col1, col2, col3 = st.columns(3)
+    # Handle both response formats
+    if "success" in result and not result.get("success"):
+        st.error(f"Prediction failed: {result.get('error', 'Unknown error')}")
+        return
 
-    with col1:
-        st.metric(
-            "🎯 Prediction",
-            result['prediction']['label'],
-            delta=f"{result['prediction']['confidence']:.1f}% confidence"
-        )
+    try:
+        # Prediction section
+        col1, col2, col3 = st.columns(3)
 
-    with col2:
-        st.metric(
-            "💧 Irrigation Needed",
-            f"{result['probabilities']['irrigation_needed']*100:.1f}%"
-        )
+        with col1:
+            st.metric(
+                "🎯 Prediction",
+                result['prediction']['label'],
+                delta=f"{result['prediction']['confidence']:.1f}% confidence"
+            )
 
-    with col3:
-        st.metric(
-            "🛑 No Irrigation",
-            f"{result['probabilities']['no_irrigation']*100:.1f}%"
-        )
+        with col2:
+            # Handle both key naming conventions
+            water_prob = result['probabilities'].get('water_needed') or result['probabilities'].get('irrigation_needed')
+            st.metric(
+                "💧 Water Needed",
+                f"{water_prob*100:.1f}%"
+            )
 
-    # Confidence gauge
-    fig_gauge = go.Figure(data=[
-        go.Indicator(
-            mode="gauge+number+delta",
-            value=result['prediction']['confidence'],
-            title={'text': "Confidence Score"},
-            delta={'reference': 80},
-            gauge={
-                'axis': {'range': [0, 100]},
-                'bar': {'color': "darkblue"},
-                'steps': [
-                    {'range': [0, 50], 'color': "#ffe6e6"},
-                    {'range': [50, 80], 'color': "#ffffcc"},
-                    {'range': [80, 100], 'color': "#ccffcc"}
-                ],
-                'threshold': {
-                    'line': {'color': "red", 'width': 4},
-                    'thickness': 0.75,
-                    'value': 90
+        with col3:
+            no_water_prob = result['probabilities'].get('no_water') or result['probabilities'].get('no_irrigation')
+            st.metric(
+                "🛑 No Water Needed",
+                f"{no_water_prob*100:.1f}%"
+            )
+
+        # Confidence gauge
+        fig_gauge = go.Figure(data=[
+            go.Indicator(
+                mode="gauge+number+delta",
+                value=result['prediction']['confidence'],
+                title={'text': "Confidence Score"},
+                delta={'reference': 80},
+                gauge={
+                    'axis': {'range': [0, 100]},
+                    'bar': {'color': "darkblue"},
+                    'steps': [
+                        {'range': [0, 50], 'color': "#ffe6e6"},
+                        {'range': [50, 80], 'color': "#ffffcc"},
+                        {'range': [80, 100], 'color': "#ccffcc"}
+                    ],
+                    'threshold': {
+                        'line': {'color': "red", 'width': 4},
+                        'thickness': 0.75,
+                        'value': 90
+                    }
                 }
-            }
-        )
-    ])
-    fig_gauge.update_layout(height=300)
-    st.plotly_chart(fig_gauge, use_container_width=True)
+            )
+        ])
+        fig_gauge.update_layout(height=300)
+        st.plotly_chart(fig_gauge, use_container_width=True)
+    except KeyError as e:
+        st.error(f"Response format error: Missing key {str(e)}")
+        st.json(result)
 
 
 def display_explanation(result: Dict[str, Any]):
     """Display feature-level explanations (SHAP)"""
-    if "explanation" not in result or not result["explanation"]["features"]:
-        st.warning("No explanation available")
+    if "explanation" not in result:
+        st.info("No explanation available for this prediction")
+        return
+
+    explanation_data = result.get("explanation", {})
+    features = explanation_data.get("features", [])
+
+    if not features:
+        st.info("Feature explanation not yet generated (SHAP computation in progress)")
         return
 
     st.subheader("📊 Feature Importance (SHAP Explanation)")
 
-    features = result["explanation"]["features"]
-    df_features = pd.DataFrame(features)
+    try:
+        df_features = pd.DataFrame(features)
 
-    # Sort by magnitude
-    df_features['magnitude'] = df_features['impact'].abs()
-    df_features = df_features.sort_values('magnitude', ascending=True)
+        # Sort by magnitude
+        df_features['magnitude'] = df_features['impact'].abs()
+        df_features = df_features.sort_values('magnitude', ascending=True)
 
-    # Feature bar chart
-    fig = go.Figure()
+        # Feature bar chart
+        fig = go.Figure()
 
-    fig.add_trace(go.Bar(
-        y=df_features['feature'],
-        x=df_features['impact'],
-        orientation='h',
-        marker=dict(
-            color=df_features['impact'],
-            colorscale='RdYlGn',
-            cmid=0
-        ),
-        text=df_features['impact'].apply(lambda x: f'{x:.3f}'),
-        textposition='outside'
-    ))
+        fig.add_trace(go.Bar(
+            y=df_features['feature'],
+            x=df_features['impact'],
+            orientation='h',
+            marker=dict(
+                color=df_features['impact'],
+                colorscale='RdYlGn',
+                cmid=0
+            ),
+            text=df_features['impact'].apply(lambda x: f'{x:.3f}'),
+            textposition='outside'
+        ))
 
-    fig.update_layout(
-        title="Feature Impact on Prediction (SHAP Values)",
-        xaxis_title="Impact Value",
-        yaxis_title="Features",
-        height=600,
-        showlegend=False
-    )
+        fig.update_layout(
+            title="Feature Impact on Prediction (SHAP Values)",
+            xaxis_title="Impact Value",
+            yaxis_title="Features",
+            height=600,
+            showlegend=False
+        )
 
-    st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, use_container_width=True)
 
-    # Top positive and negative
-    col1, col2 = st.columns(2)
+        # Top positive and negative
+        col1, col2 = st.columns(2)
 
-    with col1:
-        st.markdown("### ✅ Positive Factors")
-        top_positive = result["explanation"]["top_positive"]
-        if top_positive:
-            for feature in top_positive:
-                st.markdown(f"**{feature['feature']}**: "
-                           f"<span class='feature-positive'>+{feature['impact']:.4f}</span>",
-                           unsafe_allow_html=True)
-        else:
-            st.info("No positive factors")
+        with col1:
+            st.markdown("### Positive Factors")
+            top_positive = explanation_data.get("top_positive", [])
+            if top_positive:
+                for feature in top_positive:
+                    st.markdown(f"**{feature['feature']}**: +{feature['impact']:.4f}", unsafe_allow_html=True)
+            else:
+                st.info("No positive factors")
 
-    with col2:
-        st.markdown("### ❌ Negative Factors")
-        top_negative = result["explanation"]["top_negative"]
-        if top_negative:
-            for feature in top_negative:
-                st.markdown(f"**{feature['feature']}**: "
-                           f"<span class='feature-negative'>{feature['impact']:.4f}</span>",
-                           unsafe_allow_html=True)
-        else:
-            st.info("No negative factors")
+        with col2:
+            st.markdown("### Negative Factors")
+            top_negative = explanation_data.get("top_negative", [])
+            if top_negative:
+                for feature in top_negative:
+                    st.markdown(f"**{feature['feature']}**: {feature['impact']:.4f}", unsafe_allow_html=True)
+            else:
+                st.info("No negative factors")
+
+    except Exception as e:
+        st.error(f"Error displaying explanation: {str(e)}")
 
 
 def display_interactive_analysis(features: List[float]):
@@ -298,7 +295,7 @@ def display_interactive_analysis(features: List[float]):
 def main():
     # Check API health
     if not check_api_health():
-        st.error("⚠️ API is not running. Start the Flask server with: python api/app.py")
+        st.error("⚠️ API is not running. Start the API server with:\n\npython api_server.py")
         st.stop()
 
     st.success("✅ API is connected")
@@ -349,16 +346,28 @@ def main():
 
         sample_data = {
             "Optimal Conditions": [
-                25, 65, 70, 100, 150, 120, 80, 7.0, 1.5, 8, 150, 2,
-                15, 100, 3, 200, 8, 9, 2, 5, 2, 3, 2, 3, 75, 3
+                7.0,     # Soil_pH
+                70,      # Soil_Moisture
+                25,      # Temperature
+                65,      # Humidity
+                100,     # Rainfall_mm
+                8        # Sunlight_Hours
             ],
             "Dry Season": [
-                32, 35, 25, 10, 80, 60, 40, 7.5, 0.8, 4, 80, 1,
-                8, 50, 1.5, 100, 4, 3, 1, 2, 1, 1, 3, 2, 45, 5
+                7.5,     # Soil_pH
+                25,      # Soil_Moisture
+                32,      # Temperature
+                35,      # Humidity
+                10,      # Rainfall_mm
+                10       # Sunlight_Hours
             ],
             "Heavy Rain": [
-                22, 85, 95, 300, 200, 150, 100, 6.8, 2.2, 12, 200, 3,
-                20, 150, 4, 250, 9, 7, 3, 7, 3, 4, 1, 4, 85, 2
+                6.8,     # Soil_pH
+                95,      # Soil_Moisture
+                22,      # Temperature
+                85,      # Humidity
+                300,     # Rainfall_mm
+                4        # Sunlight_Hours
             ]
         }
 

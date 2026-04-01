@@ -14,17 +14,34 @@ class ShapService:
     Ideal for tabular data and feature-level explanations
     """
 
-    def __init__(self, model, background_data: np.ndarray = None):
+    def __init__(self, model_or_predict_fn, background_data: np.ndarray = None):
         """
         Initialize SHAP explainer
 
         Args:
-            model: Trained ML model (sklearn compatible)
+            model_or_predict_fn: Trained ML model or predict function
             background_data: Background data for SHAP (random sample or training data)
         """
-        self.model = model
-        self.explainer = shap.Explainer(model)
+        self.model = model_or_predict_fn
+        self.explainer = None
         self.background_data = background_data
+
+        # Try different explainer initialization strategies
+        try:
+            # Try with KernelExplainer (model-agnostic, works with any function)
+            if background_data is not None:
+                self.explainer = shap.KernelExplainer(model_or_predict_fn, background_data)
+            else:
+                # Use KernelExplainer with random background
+                self.explainer = shap.KernelExplainer(model_or_predict_fn, shap.sample(np.random.randn(10, 26), 10))
+            print("[OK] Using SHAP KernelExplainer")
+        except Exception as e1:
+            try:
+                # Fallback: Try TreeExplainer if available
+                self.explainer = shap.TreeExplainer(model_or_predict_fn)
+                print("[OK] Using SHAP TreeExplainer")
+            except Exception as e2:
+                print(f"[WARNING] SHAP initialization failed: {e1}, {e2}")
 
     def explain(self, input_data: np.ndarray, feature_names: List[str]) -> List[Dict[str, Any]]:
         """
@@ -37,6 +54,9 @@ class ShapService:
         Returns:
             List of explanations with feature impacts
         """
+        if self.explainer is None:
+            return {"error": "SHAP explainer not initialized"}
+
         try:
             shap_values = self.explainer(input_data)
 
@@ -78,6 +98,9 @@ class ShapService:
         Returns:
             Tuple of (explanations, shap_values, base_value)
         """
+        if self.explainer is None:
+            return {"error": "SHAP explainer not initialized"}, None, None
+
         try:
             shap_values = self.explainer(input_data)
 

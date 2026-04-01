@@ -64,10 +64,7 @@ class XAISystemTester:
     def test_prediction_only(self) -> bool:
         """Test 3: Prediction endpoint (without explanation)"""
         try:
-            test_features = [
-                25, 65, 70, 100, 150, 120, 80, 7.0, 1.5, 8, 150, 2,
-                15, 100, 3, 200, 8, 9, 2, 5, 2, 3, 2, 3, 75, 3
-            ]
+            test_features = [7.0, 70, 25, 65, 100, 8]  # 6 features only
 
             response = requests.post(
                 f"{self.api_url}/predict",
@@ -93,10 +90,7 @@ class XAISystemTester:
     def test_explain_only(self) -> bool:
         """Test 4: Explain endpoint (without prediction)"""
         try:
-            test_features = [
-                25, 65, 70, 100, 150, 120, 80, 7.0, 1.5, 8, 150, 2,
-                15, 100, 3, 200, 8, 9, 2, 5, 2, 3, 2, 3, 75, 3
-            ]
+            test_features = [7.0, 70, 25, 65, 100, 8]  # 6 features only
 
             response = requests.post(
                 f"{self.api_url}/explain",
@@ -122,10 +116,7 @@ class XAISystemTester:
     def test_predict_with_explain(self) -> bool:
         """Test 5: Combined endpoint (RECOMMENDED)"""
         try:
-            test_features = [
-                25, 65, 70, 100, 150, 120, 80, 7.0, 1.5, 8, 150, 2,
-                15, 100, 3, 200, 8, 9, 2, 5, 2, 3, 2, 3, 75, 3
-            ]
+            test_features = [7.0, 70, 25, 65, 100, 8]  # 6 features only
 
             response = requests.post(
                 f"{self.api_url}/predict-with-explain",
@@ -157,7 +148,7 @@ class XAISystemTester:
         try:
             response = requests.get(f"{self.api_url}/model-info", timeout=5)
             data = response.json()
-            expected_features = 26
+            expected_features = 6
             actual_features = data.get('feature_count', 0)
 
             passed = actual_features == expected_features
@@ -192,10 +183,7 @@ class XAISystemTester:
     def test_explanation_structure(self) -> bool:
         """Test 8: Check explanation JSON structure"""
         try:
-            test_features = [
-                25, 65, 70, 100, 150, 120, 80, 7.0, 1.5, 8, 150, 2,
-                15, 100, 3, 200, 8, 9, 2, 5, 2, 3, 2, 3, 75, 3
-            ]
+            test_features = [7.0, 70, 25, 65, 100, 8]  # 6 features only
 
             response = requests.post(
                 f"{self.api_url}/predict-with-explain",
@@ -229,10 +217,7 @@ class XAISystemTester:
     def test_feature_importance_sorting(self) -> bool:
         """Test 9: Features sorted by magnitude"""
         try:
-            test_features = [
-                25, 65, 70, 100, 150, 120, 80, 7.0, 1.5, 8, 150, 2,
-                15, 100, 3, 200, 8, 9, 2, 5, 2, 3, 2, 3, 75, 3
-            ]
+            test_features = [7.0, 70, 25, 65, 100, 8]  # 6 features only
 
             response = requests.post(
                 f"{self.api_url}/predict-with-explain",
